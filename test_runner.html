@@ -42,73 +42,122 @@
       statusEl.textContent = "Menjalankan TestSuite...";
 
       try {
-        // 1. Run all unit tests
-        const testLogs = await win.TestSuite.runAllTests();
-        console.log("Test logs:", testLogs);
+        // Simpan state asli sebelum menjalankan tes & ekspor PDF agar data asli tidak tertimpa
+        const initialSnap = win.TestSuite.snapshotState();
+        let testLogs = [];
+        let pdfSepDataUri = "";
+        let pageCountSep = 0;
+        let pdfAguDataUri = "";
+        let pageCountAgu = 0;
 
-        // 2. Generate PDF for September 2026 using Section 7.2 dataset
-        statusEl.textContent = "Meng-export PDF September 2026...";
-        // At the end of runAllTests, September 2026 was the last dataset applied!
-        const docSep = await win.GenerateService.exportPDF(
-          "NUR ROHMAN SETIAWAN",
-          "-",
-          "-",
-          8, // 8 is September (0-indexed)
-          2026,
-          30
-        );
-        const pdfSepDataUri = docSep.output("datauristring");
-        const pageCountSep = docSep.internal.getNumberOfPages();
+        try {
+          // 1. Run all unit tests (berjalan di sandbox & memulihkan state)
+          testLogs = await win.TestSuite.runAllTests();
+          console.log("Test logs:", testLogs);
 
-        // 3. Generate PDF for August 2026 using Section 7.1 dataset
-        statusEl.textContent = "Meng-export PDF Agustus 2026...";
-        const fixtureAgu = {
-          "karyawan": { "id": "KRY001", "nama": "Nur Rohman Setiawan", "jabatan": "Administrator" },
-          "bulan": 8, "tahun": 2026,
-          "remarks_default": "Pulomas office pek perpustakaan",
-          "absen": [
-            { "tanggal": "2026-08-02", "pulang": "17:20" },
-            { "tanggal": "2026-08-03", "masuk": "19:25", "pulang": "00:10" },
-            { "tanggal": "2026-08-04", "masuk": "19:50", "pulang": "00:05" },
-            { "tanggal": "2026-08-05", "masuk": "19:55", "pulang": "00:00" },
-            { "tanggal": "2026-08-06", "masuk": "20:04", "pulang": "22:20" },
-            { "tanggal": "2026-08-07", "status": "wfh", "remarks": "" },
-            { "tanggal": "2026-08-09", "masuk": "08:50", "pulang": "16:17" },
-            { "tanggal": "2026-08-10", "masuk": "20:00", "pulang": "00:05" },
-            { "tanggal": "2026-08-11", "masuk": "19:30", "pulang": "00:15" },
-            { "tanggal": "2026-08-12", "masuk": "19:54", "pulang": "23:25" },
-            { "tanggal": "2026-08-13", "masuk": "19:25", "pulang": "22:40" },
-            { "tanggal": "2026-08-14", "status": "wfh", "remarks": "" },
-            { "tanggal": "2026-08-16", "masuk": "08:05", "pulang": "16:16" },
-            { "tanggal": "2026-08-18", "masuk": "15:40", "pulang": "20:30" },
-            { "tanggal": "2026-08-19", "masuk": "13:40", "pulang": "21:50", "remarks": "Ancol dan Pulomas office pek perpustakaan" },
-            { "tanggal": "2026-08-20", "status": "wfh", "remarks": "" },
-            { "tanggal": "2026-08-21", "status": "wfh", "remarks": "" },
-            { "tanggal": "2026-08-22", "pulang": "09:25" },
-            { "tanggal": "2026-08-23", "masuk": "08:10", "pulang": "16:30" },
-            { "tanggal": "2026-08-24", "masuk": "20:55" },
-            { "tanggal": "2026-08-25", "masuk": "08:50", "pulang": "16:50" },
-            { "tanggal": "2026-08-26", "status": "izin", "remarks": "" },
-            { "tanggal": "2026-08-27", "masuk": "08:15", "pulang": "16:30" },
-            { "tanggal": "2026-08-28", "masuk": "08:25", "pulang": "17:00" },
-            { "tanggal": "2026-08-29", "masuk": "08:00", "pulang": "13:10" },
-            { "tanggal": "2026-08-30", "masuk": "08:00", "pulang": "17:00" },
-            { "tanggal": "2026-08-31", "masuk": "08:30", "pulang": "16:35" }
-          ]
-        };
-        const parsedAgu = win.ImportService.parse(JSON.stringify(fixtureAgu), { bulan: 7, tahun: 2026 });
-        await win.ImportService.apply(parsedAgu, { mode: "replace", fillEmp: true });
+          // 2. Generate PDF for September 2026 (penomoran bulan 1-berbasis: 9 = September)
+          statusEl.textContent = "Meng-export PDF September 2026...";
+          const fixtureSep = {
+            "karyawan": { "id": "", "nama": "NUR ROHMAN SETIAWAN", "jabatan": "" },
+            "bulan": 9, "tahun": 2026,
+            "remarks_default": "PULOMAS PERPUSTAKAAN",
+            "absen": [
+              {"tanggal":"2026-09-01","masuk":"08:22","pulang":"16:37"},
+              {"tanggal":"2026-09-02","masuk":"08:14","pulang":"17:01"},
+              {"tanggal":"2026-09-03","masuk":"08:14","pulang":"17:01"},
+              {"tanggal":"2026-09-04","masuk":"08:03","pulang":"16:47"},
+              {"tanggal":"2026-09-05","masuk":"08:04","pulang":"12:40","remarks":"KULIAH SIANG"},
+              {"tanggal":"2026-09-06","status":"wfh"},
+              {"tanggal":"2026-09-07","masuk":"08:02","pulang":"16:45"},
+              {"tanggal":"2026-09-08","masuk":"08:12","pulang":"16:53"},
+              {"tanggal":"2026-09-09","masuk":"08:40","pulang":"16:38"},
+              {"tanggal":"2026-09-10","masuk":"08:19"},
+              {"tanggal":"2026-09-11","masuk":"08:05","pulang":"16:00"},
+              {"tanggal":"2026-09-13","masuk":"07:36"},
+              {"tanggal":"2026-09-14","masuk":"08:25","pulang":"16:41"},
+              {"tanggal":"2026-09-15","masuk":"08:30","pulang":"16:33"},
+              {"tanggal":"2026-09-16","masuk":"08:20","pulang":"16:26"},
+              {"tanggal":"2026-09-17","status":"izin"},
+              {"tanggal":"2026-09-18","masuk":"08:22","pulang":"16:37"},
+              {"tanggal":"2026-09-19","masuk":"12:21","pulang":"15:08","remarks":"LANJUT KULIAH"},
+              {"tanggal":"2026-09-20","status":"wfh"},
+              {"tanggal":"2026-09-21","masuk":"08:39","pulang":"16:26"},
+              {"tanggal":"2026-09-22","masuk":"08:13","pulang":"16:24"},
+              {"tanggal":"2026-09-23","masuk":"08:07","pulang":"16:22"},
+              {"tanggal":"2026-09-24","masuk":"08:15"},
+              {"tanggal":"2026-09-25","masuk":"07:58","pulang":"16:37"},
+              {"tanggal":"2026-09-27","status":"wfh"},
+              {"tanggal":"2026-09-28","masuk":"08:21","pulang":"16:15"},
+              {"tanggal":"2026-09-29","masuk":"08:11","pulang":"16:19"},
+              {"tanggal":"2026-09-30","status":"izin"}
+            ]
+          };
+          const parsedSep = win.ImportService.parse(JSON.stringify(fixtureSep), { bulan: 9, tahun: 2026 });
+          await win.ImportService.apply(parsedSep, { mode: "replace", fillEmp: true });
 
-        const docAgu = await win.GenerateService.exportPDF(
-          "Nur Rohman Setiawan",
-          "KRY001",
-          "Administrator",
-          7, // 7 is Agustus (0-indexed)
-          2026,
-          31
-        );
-        const pdfAguDataUri = docAgu.output("datauristring");
-        const pageCountAgu = docAgu.internal.getNumberOfPages();
+          const docSep = await win.GenerateService.exportPDF(
+            "NUR ROHMAN SETIAWAN",
+            "-",
+            "-",
+            9, // 9 = September (1-berbasis)
+            2026,
+            30
+          );
+          pdfSepDataUri = docSep.output("datauristring");
+          pageCountSep = docSep.internal.getNumberOfPages();
+
+          // 3. Generate PDF for August 2026 (penomoran bulan 1-berbasis: 8 = Agustus)
+          statusEl.textContent = "Meng-export PDF Agustus 2026...";
+          const fixtureAgu = {
+            "karyawan": { "id": "KRY001", "nama": "Nur Rohman Setiawan", "jabatan": "Administrator" },
+            "bulan": 8, "tahun": 2026,
+            "remarks_default": "Pulomas office pek perpustakaan",
+            "absen": [
+              { "tanggal": "2026-08-02", "pulang": "17:20" },
+              { "tanggal": "2026-08-03", "masuk": "19:25", "pulang": "00:10" },
+              { "tanggal": "2026-08-04", "masuk": "19:50", "pulang": "00:05" },
+              { "tanggal": "2026-08-05", "masuk": "19:55", "pulang": "00:00" },
+              { "tanggal": "2026-08-06", "masuk": "20:04", "pulang": "22:20" },
+              { "tanggal": "2026-08-07", "status": "wfh", "remarks": "" },
+              { "tanggal": "2026-08-09", "masuk": "08:50", "pulang": "16:17" },
+              { "tanggal": "2026-08-10", "masuk": "20:00", "pulang": "00:05" },
+              { "tanggal": "2026-08-11", "masuk": "19:30", "pulang": "00:15" },
+              { "tanggal": "2026-08-12", "masuk": "19:54", "pulang": "23:25" },
+              { "tanggal": "2026-08-13", "masuk": "19:25", "pulang": "22:40" },
+              { "tanggal": "2026-08-14", "status": "wfh", "remarks": "" },
+              { "tanggal": "2026-08-16", "masuk": "08:05", "pulang": "16:16" },
+              { "tanggal": "2026-08-18", "masuk": "15:40", "pulang": "20:30" },
+              { "tanggal": "2026-08-19", "masuk": "13:40", "pulang": "21:50", "remarks": "Ancol dan Pulomas office pek perpustakaan" },
+              { "tanggal": "2026-08-20", "status": "wfh", "remarks": "" },
+              { "tanggal": "2026-08-21", "status": "wfh", "remarks": "" },
+              { "tanggal": "2026-08-22", "pulang": "09:25" },
+              { "tanggal": "2026-08-23", "masuk": "08:10", "pulang": "16:30" },
+              { "tanggal": "2026-08-24", "masuk": "20:55" },
+              { "tanggal": "2026-08-25", "masuk": "08:50", "pulang": "16:50" },
+              { "tanggal": "2026-08-26", "status": "izin", "remarks": "" },
+              { "tanggal": "2026-08-27", "masuk": "08:15", "pulang": "16:30" },
+              { "tanggal": "2026-08-28", "masuk": "08:25", "pulang": "17:00" },
+              { "tanggal": "2026-08-29", "masuk": "08:00", "pulang": "13:10" },
+              { "tanggal": "2026-08-30", "masuk": "08:00", "pulang": "17:00" },
+              { "tanggal": "2026-08-31", "masuk": "08:30", "pulang": "16:35" }
+            ]
+          };
+          const parsedAgu = win.ImportService.parse(JSON.stringify(fixtureAgu), { bulan: 8, tahun: 2026 });
+          await win.ImportService.apply(parsedAgu, { mode: "replace", fillEmp: true });
+
+          const docAgu = await win.GenerateService.exportPDF(
+            "Nur Rohman Setiawan",
+            "KRY001",
+            "Administrator",
+            8, // 8 = Agustus (1-berbasis)
+            2026,
+            31
+          );
+          pdfAguDataUri = docAgu.output("datauristring");
+          pageCountAgu = docAgu.internal.getNumberOfPages();
+        } finally {
+          win.TestSuite.restoreState(initialSnap);
+        }
 
         // 4. Send test results and both PDFs to local node server
         statusEl.textContent = "Mengirim data ke server...";
